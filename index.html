@@ -96,7 +96,7 @@ textarea:focus-visible, button:focus-visible, a:focus-visible { outline: 2px sol
     <textarea id="hook" maxlength="300">Всем привет! Сегодня расскажу, почему нейросеть пишет тексты не так, как ты хочешь</textarea>
     <div class="meta"><span id="words">0 слов</span><span>≈ <b id="secs">0</b> с на слух</span></div>
     <div class="examples" aria-label="Примеры">
-      <button type="button" data-ex="Она никогда не стояла на воде">Пример: залёт</button>
+      <button type="button" data-ex="Ты просишь ИИ убрать лишнее, а он решает сам, что тут лишнее">Пример: залёт</button>
       <button type="button" data-ex="Снимаю, придумываю и решаю я. Остальное уже нет">Пример: провал</button>
       <button type="button" data-ex="">Очистить</button>
     </div>
@@ -148,7 +148,7 @@ function analyze(text) {
   const toks = tokens(t);
   const n = toks.length;
   const checks = [];
-  let score = 50;
+  let score = 55;
   const add = (ok, title, why, pts) => { checks.push({ ok, title, why }); score += pts; };
 
   if (n < 3) return null;
@@ -171,7 +171,7 @@ function analyze(text) {
   // 3. Цифра
   const num = /\d/.test(t) || has(toks, NUMWORDS);
   if (num) add('ok', 'Есть цифра', 'Конкретная цифра чаще у залётов: в 40 парах из 59.', 12);
-  else add('mid', 'Нет цифры', 'Цифра делает фразу конкретной: деньги, минуты, проценты, количество.', -4);
+  else add('mid', 'Нет цифры', 'Цифра делает фразу конкретной: деньги, минуты, проценты, количество.', 0);
 
   // 4. Риторический вопрос
   const rhet = /^(почему|зачем|что такое|как же|а вы знали|знаете ли|задумывал)/.test(norm(t)) || (/\?/.test(t) && /^(почему|зачем|что такое|как)/.test(norm(t)));
@@ -191,11 +191,15 @@ function analyze(text) {
 
   // 7. Поворот / конкретная вещь
   const turn = has(toks, TURN), thing = has(toks, THING);
-  const impossible = has(toks, ['никогда','ни','перестал*','больше']) && /\bне\b|никогда/.test(norm(t));
+  const impossible = (toks.includes('никогда') || toks.includes('ни') || toks.includes('перестал') || toks.includes('больше')) && (toks.includes('не') || toks.includes('никогда') || toks.includes('ни'));
   if (impossible) add('ok', 'Невероятный факт или поворот', '«Она никогда не стояла на воде» пролистали всего 18%: фраза спорит с тем, что зритель видит.', 16);
   else if (turn && thing) add('ok', 'Есть вещь и поворот', 'Называешь конкретную вещь и что с ней не так. Так начинаются залёты из разбора.', 8);
   else if (thing) add('ok', 'Называешь конкретную вещь', 'Хорошо. Ещё сильнее, если сразу сказать, что с ней не так.', 4);
   else if (!you) add('mid', 'Непонятно, о чём ролик', 'Назови вещь: ИИ, фото, деньги, работу, кота. Зритель решает за полсекунды.', -6);
+
+  // 7б. Живая реплика / сцена
+  const live = /^(мам|пап|дорог|слушай|короче|прикинь|представь|что будет,? если|а ты|ты опять|ты же|ну что|стоп)/.test(norm(t)) || /^[а-я]+,\s/.test(norm(t)) && has(toks.slice(0, 1), ['мам','пап','дорогая','дорогой','алло','слушай','короче']);
+  if (live) add('ok', 'Живая реплика или сцена', 'Залёты чаще открываются репликой, как в разговоре: «Мам, ты опять телефон заряжаешь?» (x58), «Короче, я скачал себе Claude» (x613).', 12);
 
   // 8. Жаргон
   if (has(toks.slice(0, 10), JARGON)) add('no', 'Жаргон в начале', '«Агент», «навык», «токены» отсекают обычного зрителя в первые секунды. Скажи простыми словами.', -10);
